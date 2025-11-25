@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Криптобіржа - Лаб 7</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 20px auto; }
+        .rate { font-size: 2em; font-weight: bold; color: green; }
+        .balance-item { margin: 10px 0; font-size: 1.2em; }
+        .buy-btn, .sell-btn { padding: 10px 20px; font-size: 1.1em; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>Моделювання Біржі на WebSockets</h1>
+    
+    <div id="status">Статус: <span style="color: red;">Відключено</span></div>
+    
+    <hr>
+    
+    <h2>📊 Поточний курс</h2>
+    <div class="rate">1 Crypto = <span id="currentRate">...</span> USD</div>
+    
+    <hr>
+    
+    <h2>💰 Ваш баланс</h2>
+    <div class="balance-item">USD: <span id="usdBalance">0.00</span></div>
+    <div class="balance-item">Crypto: <span id="cryptoBalance">0</span></div>
+    
+    <hr>
+
+    <button class="buy-btn" id="buyBtn" disabled>Купити (1 Crypto)</button>
+    <button class="sell-btn" id="sellBtn" disabled>Продати (1 Crypto)</button>
+
+    <p id="message"></p>
+    
+    <script>
+        const currentRateEl = document.getElementById('currentRate');
+        const usdBalanceEl = document.getElementById('usdBalance');
+        const cryptoBalanceEl = document.getElementById('cryptoBalance');
+        const statusEl = document.getElementById('status').querySelector('span');
+        const buyBtn = document.getElementById('buyBtn');
+        const sellBtn = document.getElementById('sellBtn');
+        const messageEl = document.getElementById('message');
+        
+        // Підключення до WebSocket
+        const socket = new WebSocket('ws://localhost:3000'); 
+
+        socket.onopen = function(e) {
+            statusEl.textContent = 'Підключено';
+            statusEl.style.color = 'green';
+            buyBtn.disabled = false;
+            sellBtn.disabled = false;
+            console.log("[open] З'єднання встановлено");
+        };
+
+        socket.onmessage = function(event) {
+            // 2. Клієнтська частина: показувати поточний курс у реальному часі (через WebSocket повідомлення)
+            const data = JSON.parse(event.data);
+            
+            // console.log(`[message] Дані отримано:`, data);
+
+            if (data.type === 'INITIAL_DATA' || data.type === 'RATE_UPDATE') {
+                currentRateEl.textContent = data.rate.toFixed(2);
+            }
+            
+            if (data.type === 'INITIAL_DATA' || data.type === 'BALANCE_UPDATE') {
+                // Оновлюємо баланс
+                usdBalanceEl.textContent = data.balance.usd.toFixed(2);
+                cryptoBalanceEl.textContent = data.balance.crypto;
+                showMessage(`Баланс оновлено: ${data.balance.usd.toFixed(2)} USD, ${data.balance.crypto} Crypto`);
+            }
+
+            if (data.type === 'ERROR') {
+                showMessage(`Помилка: ${data.message}`, 'red');
+            }
+        };
+
+        socket.onclose = function(event) {
+            statusEl.textContent = 'Відключено';
+            statusEl.style.color = 'red';
+            buyBtn.disabled = true;
+            sellBtn.disabled = true;
+            if (event.wasClean) {
+                console.log(`[close] З'єднання закрито чисто`);
+            } else {
+                console.warn('[close] Збій з’єднання'); // наприклад, процес сервера вбито
+            }
+        };
+
+        socket.onerror = function(error) {
+            console.error(`[error] ${error.message}`);
+            showMessage(`Помилка підключення: ${error.message}`, 'red');
+        };
+        
+        // 2. Клієнтська частина: надсилають дії на сервер через WebSocket.
+        buyBtn.addEventListener('click', () => {
+            if (socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ type: 'BUY' }));
+                showMessage('Надсилаю запит на покупку...');
+            }
+        });
+        
+        sellBtn.addEventListener('click', () => {
+            if (socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ type: 'SELL' }));
+                showMessage('Надсилаю запит на продаж...');
+            }
+        });
+        
+        function showMessage(text, color = 'black') {
+            messageEl.textContent = text;
+            messageEl.style.color = color;
+            // Приховуємо повідомлення через 3 секунди
+            setTimeout(() => {
+                messageEl.textContent = '';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

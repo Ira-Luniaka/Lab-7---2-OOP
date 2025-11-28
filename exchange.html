@@ -42,8 +42,7 @@
         const buyBtn = document.getElementById('buyBtn');
         const sellBtn = document.getElementById('sellBtn');
         const messageEl = document.getElementById('message');
-        
-        // Підключення до WebSocket
+    
         const socket = new WebSocket('ws://localhost:3000'); 
 
         socket.onopen = function(e) {
@@ -55,17 +54,13 @@
         };
 
         socket.onmessage = function(event) {
-            // 2. Клієнтська частина: показувати поточний курс у реальному часі (через WebSocket повідомлення)
             const data = JSON.parse(event.data);
-            
-            // console.log(`[message] Дані отримано:`, data);
 
             if (data.type === 'INITIAL_DATA' || data.type === 'RATE_UPDATE') {
                 currentRateEl.textContent = data.rate.toFixed(2);
             }
             
             if (data.type === 'INITIAL_DATA' || data.type === 'BALANCE_UPDATE') {
-                // Оновлюємо баланс
                 usdBalanceEl.textContent = data.balance.usd.toFixed(2);
                 cryptoBalanceEl.textContent = data.balance.crypto;
                 showMessage(`Баланс оновлено: ${data.balance.usd.toFixed(2)} USD, ${data.balance.crypto} Crypto`);
@@ -84,7 +79,7 @@
             if (event.wasClean) {
                 console.log(`[close] З'єднання закрито чисто`);
             } else {
-                console.warn('[close] Збій з’єднання'); // наприклад, процес сервера вбито
+                console.warn('[close] Збій з’єднання'); 
             }
         };
 
@@ -92,8 +87,6 @@
             console.error(`[error] ${error.message}`);
             showMessage(`Помилка підключення: ${error.message}`, 'red');
         };
-        
-        // 2. Клієнтська частина: надсилають дії на сервер через WebSocket.
         buyBtn.addEventListener('click', () => {
             if (socket.readyState === WebSocket.OPEN) {
                 socket.send(JSON.stringify({ type: 'BUY' }));
@@ -111,11 +104,11 @@
         function showMessage(text, color = 'black') {
             messageEl.textContent = text;
             messageEl.style.color = color;
-            // Приховуємо повідомлення через 3 секунди
             setTimeout(() => {
                 messageEl.textContent = '';
             }, 3000);
         }
     </script>
 </body>
+
 </html>
